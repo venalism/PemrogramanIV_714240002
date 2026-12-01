@@ -21,6 +21,7 @@ class _MyHomeState extends State<MyHome> {
 
   void inital() async {
     loginData = await SharedPreferences.getInstance();
+    if (!mounted) return;
     setState(() {
       username = loginData.getString('username').toString();
     });
@@ -39,9 +40,10 @@ class _MyHomeState extends State<MyHome> {
               const SizedBox(height: 20),
               Text(username),
               ElevatedButton(
-                onPressed: () {
-                  loginData.setBool('login', true);
-                  loginData.remove('username');
+                onPressed: () async {
+                  await loginData.setBool('login', true);
+                  await loginData.remove('username');
+                  if (!context.mounted) return;
                   Navigator.pushReplacement(
                     context,
                     MaterialPageRoute(

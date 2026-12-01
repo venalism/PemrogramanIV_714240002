@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'home_screen.dart';
+import 'botnav.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -17,15 +17,28 @@ class _LoginScreenState extends State<LoginScreen> {
 
   late SharedPreferences loginData;
   late bool newUser;
+  bool _rememberMe = false;
 
   void checkLogin() async {
     loginData = await SharedPreferences.getInstance();
     newUser = loginData.getBool('login') ?? true;
+    final bool isRemembered = loginData.getBool('remember_me') ?? false;
+
+    if (!mounted) return;
+    setState(() {
+      _rememberMe = isRemembered;
+      if (isRemembered) {
+        _usernameController.text =
+            loginData.getString('remembered_username') ?? '';
+      } else {
+        _usernameController.clear();
+      }
+    });
 
     if (newUser == false) {
       Navigator.pushAndRemoveUntil(
         context,
-        MaterialPageRoute(builder: (context) => MyHome()),
+        MaterialPageRoute(builder: (context) => const DynamicBottomNavBar()),
         (route) => false,
       );
     }
@@ -93,6 +106,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   Padding(
                     padding: const EdgeInsets.all(8.0),
                     child: TextFormField(
+                      controller: _passwordController,
                       obscureText: true,
                       validator: _validatePassword,
                       decoration: const InputDecoration(
@@ -108,19 +122,53 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
                   ),
                   Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4.0),
+                    child: Row(
+                      children: [
+                        Checkbox(
+                          value: _rememberMe,
+                          onChanged: (bool? value) {
+                            setState(() {
+                              _rememberMe = value ?? false;
+                            });
+                          },
+                        ),
+                        GestureDetector(
+                          onTap: () {
+                            setState(() {
+                              _rememberMe = !_rememberMe;
+                            });
+                          },
+                          child: const Text('Remember Me'),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Padding(
                     padding: const EdgeInsets.all(8.0),
                     child: ElevatedButton(
-                      onPressed: () {
+                      onPressed: () async {
                         final isValidForm = _formKey.currentState!.validate();
 
                         String username = _usernameController.text;
                         if (isValidForm) {
-                          loginData.setBool('login', false);
-                          loginData.setString('username', username);
+                          await loginData.setBool('login', false);
+                          await loginData.setString('username', username);
+                          if (_rememberMe) {
+                            await loginData.setBool('remember_me', true);
+                            await loginData.setString(
+                              'remembered_username',
+                              username,
+                            );
+                          } else {
+                            await loginData.setBool('remember_me', false);
+                            await loginData.remove('remembered_username');
+                          }
+                          if (!context.mounted) return;
                           Navigator.pushAndRemoveUntil(
                             context,
                             MaterialPageRoute(
-                              builder: (context) => const MyHome(),
+                              builder: (context) => const DynamicBottomNavBar(),
                             ),
                             (route) => false,
                           );
